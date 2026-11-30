@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wedding Gear Checklist</title>
+<style>
+:root{--bg:#fffaf3;--ink:#2b2118;--accent:#8a1c3c;--line:#e7d9c4;--ok:#2e7d4f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:16px;background:var(--accent);color:#fff;position:sticky;top:0}
+h1{margin:0;font-size:18px}.bar{height:8px;background:#ffffff55;border-radius:4px;margin-top:8px}
+.bar>div{height:100%;background:#fff;border-radius:4px;width:0}
+main{padding:12px;max-width:720px;margin:auto}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}
+h2{font-size:15px;margin:6px 0;color:var(--accent)}
+label{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+label:first-of-type{border-top:0}input[type=checkbox]{width:20px;height:20px}
+.done span{text-decoration:line-through;color:#888}.qty{margin-left:auto;color:#777;font-size:13px}
+.row{display:flex;gap:8px;margin:12px 0}button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:14px}
+button.alt{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+textarea{width:100%;height:120px;margin-top:8px}
+</style></head><body>
+<header><h1 id="title">Wedding Gear Checklist</h1><div id="sub"></div><div class="bar"><div id="fill"></div></div></header>
+<main>
+<div class="row"><button id="reset" class="alt">Reset ticks</button><button id="csv">Copy as CSV for Google Sheet</button></div>
+<div id="list"></div>
+<textarea id="out" placeholder="CSV appears here after you tap Copy" readonly></textarea>
+</main>
+<script>
+// Claude: replace DATA with the studio's real gear list (roles, items, quantities).
+const DATA = {
+  title: "Wedding Gear Checklist",
+  event: "[Couple / Event, Date]",
+  roles: [
+    {role: "Lead photographer", items: [["Camera body", 2], ["24-70mm lens", 1], ["70-200mm lens", 1], ["Flash", 2], ["Batteries (charged)", 4], ["Memory cards (formatted)", 6]]},
+    {role: "Cinematographer", items: [["Video camera", 1], ["Gimbal", 1], ["Wireless mic", 2], ["Tripod", 1], ["Batteries (charged)", 4]]},
+    {role: "Common kit", items: [["Power bank", 2], ["Extension board", 1], ["Gaffer tape", 1], ["Cleaning kit", 1], ["Card reader and SSD", 1]]}
+  ]
+};
+const KEY = "gear-" + DATA.event;
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function render(){
+  document.getElementById("title").textContent = DATA.title;
+  document.getElementById("sub").textContent = DATA.event;
+  const list = document.getElementById("list"); list.innerHTML = "";
+  let total = 0, done = 0;
+  DATA.roles.forEach((r, ri) => {
+    const sec = document.createElement("section");
+    const h = document.createElement("h2"); h.textContent = r.role; sec.appendChild(h);
+    r.items.forEach((it, ii) => {
+      const id = ri + "-" + ii; total++; if (state[id]) done++;
+      const lab = document.createElement("label"); if (state[id]) lab.className = "done";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!state[id];
+      cb.onchange = () => { state[id] = cb.checked; save(); render(); };
+      const sp = document.createElement("span"); sp.textContent = it[0];
+      const q = document.createElement("span"); q.className = "qty"; q.textContent = "x" + it[1];
+      lab.append(cb, sp, q); sec.appendChild(lab);
+    });
+    list.appendChild(sec);
+  });
+  document.getElementById("fill").style.width = (total ? 100 * done / total : 0) + "%";
+  document.getElementById("sub").textContent = DATA.event + "  |  " + done + " of " + total + " packed";
+}
+document.getElementById("reset").onclick = () => { state = {}; save(); render(); };
+document.getElementById("csv").onclick = () => {
+  const rows = [["Role","Item","Qty","Packed"]];
+  DATA.roles.forEach((r, ri) => r.items.forEach((it, ii) => rows.push([r.role, it[0], it[1], state[ri + "-" + ii] ? "Yes" : "No"])));
+  const text = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\n");
+  const out = document.getElementById("out"); out.value = text; out.select();
+  try { navigator.clipboard.writeText(text); } catch (e) {}
+};
+render();
+</script></body></html>
